@@ -1,0 +1,211 @@
+name: scooter-pipeline
+
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: airflow/Dockerfile
+  env_file: .env
+  environment:
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-scooter}:${POSTGRES_PASSWORD:-scooter}@postgres:5432/${POSTGRES_AIRFLOW_DB:-airflow}
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: ${AIRFLOW_ADMIN_USER:-admin}:admin
+    AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+    AIRFLOW__CORE__PARALLELISM: "4"
+    AIRFLOW__CORE__MAX_ACTIVE_TASKS_PER_DAG: "2"
+    AIRFLOW__API__WORKERS: "2"
+    AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER:-admin}
+    AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+    STORAGE_ROOT: ${STORAGE_ROOT:-s3a://scooter-lake}
+    S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+    S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
+    S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
+    S3_BUCKET: ${S3_BUCKET:-scooter-lake}
+    SCOOTER_API_URL: ${SCOOTER_API_URL:-http://backend:8000}
+    SERVICE_TOKEN: ${SERVICE_TOKEN:-change-me-service-token}
+    SPARK_HOME: /opt/spark
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags
+    - ./airflow/plugins:/opt/airflow/plugins
+    - ./airflow/logs:/opt/airflow/logs
+    - ./runner:/opt/runner:ro
+    - airflow-ivy:/opt/airflow/.ivy2
+  depends_on:
+    postgres:
+      condition: service_healthy
+    minio:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-scooter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-scooter}
+      POSTGRES_DB: ${POSTGRES_DB:-scooter}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./scripts/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-scooter}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-minioadmin}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 ${S3_ACCESS_KEY:-minioadmin} ${S3_SECRET_KEY:-minioadmin} &&
+      mc mb --ignore-existing local/${S3_BUCKET:-scooter-lake} &&
+      echo 'minio bucket ready'"
+    restart: "no"
+
+  airflow:
+    <<: *airflow-common
+    command: ["/opt/airflow/entrypoint.sh"]
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-scooter}:${POSTGRES_PASSWORD:-scooter}@postgres:5432/${POSTGRES_AIRFLOW_DB:-airflow}
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: ${AIRFLOW_ADMIN_USER:-admin}:admin
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+      AIRFLOW__CORE__PARALLELISM: "4"
+      AIRFLOW__CORE__MAX_ACTIVE_TASKS_PER_DAG: "2"
+      AIRFLOW__API__WORKERS: "2"
+      AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER:-admin}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+      STORAGE_ROOT: ${STORAGE_ROOT:-s3a://scooter-lake}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
+      S3_BUCKET: ${S3_BUCKET:-scooter-lake}
+      SCOOTER_API_URL: ${SCOOTER_API_URL:-http://backend:8000}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-change-me-service-token}
+      SPARK_HOME: /opt/spark
+      SPARK_MASTER: ${SPARK_MASTER:-spark://spark-master:7077}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  spark-master:
+    build:
+      context: .
+      dockerfile: spark/Dockerfile
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master"]
+    environment:
+      STORAGE_ROOT: ${STORAGE_ROOT:-s3a://scooter-lake}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
+      S3_BUCKET: ${S3_BUCKET:-scooter-lake}
+      SCOOTER_API_URL: ${SCOOTER_API_URL:-http://backend:8000}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-change-me-service-token}
+      PYTHONPATH: /opt/spark/python:/opt/runner
+    ports:
+      - "8081:8080"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "curl -sf http://localhost:8080/ >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  spark-worker:
+    build:
+      context: .
+      dockerfile: spark/Dockerfile
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
+    environment:
+      SPARK_WORKER_MEMORY: 2G
+      SPARK_WORKER_CORES: "2"
+      STORAGE_ROOT: ${STORAGE_ROOT:-s3a://scooter-lake}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
+      S3_BUCKET: ${S3_BUCKET:-scooter-lake}
+      PYTHONPATH: /opt/spark/python:/opt/runner
+    depends_on:
+      spark-master:
+        condition: service_started
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://scooter:scooter@postgres:5432/scooter}
+      STORAGE_ROOT: ${STORAGE_ROOT:-s3a://scooter-lake}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
+      S3_BUCKET: ${S3_BUCKET:-scooter-lake}
+      EXECUTION_BACKEND: ${EXECUTION_BACKEND:-airflow}
+      AIRFLOW_BASE_URL: ${AIRFLOW_BASE_URL:-http://airflow:8080}
+      AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER:-admin}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+      AIRFLOW_DAGS_DIR: /opt/airflow/dags/generated
+      RUNNER_DIR: /opt/runner
+      SPARK_RUNNER_PATH: /opt/runner/node_runner.py
+      SPARK_MASTER: ${SPARK_MASTER:-spark://spark-master:7077}
+      SCOOTER_API_URL: ${SCOOTER_API_URL:-http://backend:8000}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-change-me-service-token}
+      JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@scooter.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
+    volumes:
+      - ./runner:/opt/runner:ro
+      - ./airflow/dags/generated:/opt/airflow/dags/generated
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  minio-data:
+  airflow-ivy:

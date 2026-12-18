@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scooter-nodes"
+version = "0.1.0"
+description = "Scooter Pipeline node catalog (shared by runner and backend)"
+requires-python = ">=3.9"
+dependencies = ["jsonschema>=4.20", "requests>=2.31"]
+
+[project.optional-dependencies]
+spark = ["pyspark==3.5.7", "pandas==2.2.3", "openpyxl==3.1.5", "pyarrow==18.1.0", "psycopg[binary]==3.2.3", "boto3==1.35.90"]
+delta = ["delta-spark>=3.2,<4"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["scooter_nodes*"]

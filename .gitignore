@@ -1,11 +1,31 @@
+# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
-build/
-dist/
 .venv/
 venv/
-.env
-output/
-.DS_Store
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Env & secrets
+.env
+.env.local
+
+# Runtime data
+data/
+output/
+storage/
+airflow/logs/
+airflow/dags/generated/*.py
+!airflow/dags/generated/.gitkeep
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
