@@ -37,6 +37,8 @@ Diperbarui di akhir tiap phase. Acceptance check harus lulus sebelum phase ditan
 - Alur UI diuji dengan browser nyata: login, buka pipeline, klik Jalankan, tunggu status success, tab Preview menampilkan tabel agregasi, tab Logs menampilkan log node_runner + Spark.
 - Backend: run draft diizinkan saat `EXECUTION_BACKEND=local` (Airflow tetap butuh published); `log_tail` tidak ditimpa kosong saat sync meta.
 - Belum: mode Airflow, `docker compose up` penuh (termasuk build image frontend), push GitHub (perlu `gh auth`/SSH key).
+- Refinement UI: arah `industrial-workbench` dicatat di `DESIGN.md`; palet mineral-paper/charcoal dengan aksen kiln-orange, category labels teks, canvas tanpa grid, dan editor reflow mobile.
+- Acceptance redesign: `npm run build` berhasil; browser cek 1440px dan 390px tanpa horizontal overflow; select/close config dan Validasi menghasilkan status `Valid. 0 peringatan`; contrast pasangan inti 5.02:1 hingga 13.46:1.
 
 ## Phase 4 — Katalog node penuh + preview
 -

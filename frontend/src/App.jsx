@@ -26,7 +26,7 @@ function Login({ onSuccess }) {
   return (
     <div className="login-wrap">
       <form className="login-card" onSubmit={submit}>
-        <div className="login-brand">🛒 Scooter Pipeline</div>
+        <div className="login-brand">Scooter Pipeline</div>
         <label className="field">
           <span className="field-label">Email</span>
           <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -95,7 +95,7 @@ export default function App() {
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="brand">🛒 Scooter <span>Pipeline</span></div>
+        <div className="brand">Scooter <span>Pipeline</span></div>
         <button
           className="btn primary full"
           onClick={() => setView({ type: "new" })}
@@ -150,13 +150,13 @@ export default function App() {
                   <td>{p.current_version}</td>
                   <td>{p.node_count}</td>
                   <td>
-                    <span className={`pill ${p.status || "unknown"}`}>{p.status || "—"}</span>
+                    <span className={`pill ${p.status || "unknown"}`}>{p.status || "unknown"}</span>
                   </td>
                   <td>
                     {p.last_run ? (
                       <span className={`pill ${p.last_run.status}`}>{p.last_run.status}</span>
                     ) : (
-                      <span className="hint">—</span>
+                      <span className="hint">-</span>
                     )}
                   </td>
                   <td className="right">

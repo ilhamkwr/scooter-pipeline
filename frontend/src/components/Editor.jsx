@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ReactFlow,
-  Background,
   Controls,
   MiniMap,
   Handle,
@@ -14,12 +13,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { api } from "../api";
 
-const CATEGORY_COLORS = {
-  source: "#38bdf8",
-  transform: "#a78bfa",
-  quality: "#fbbf24",
-  sink: "#34d399",
-};
+const CATEGORY_ORDER = ["source", "transform", "quality", "sink"];
 
 const CATEGORY_LABEL = {
   source: "Source",
@@ -81,16 +75,16 @@ function summarize(type, config) {
 }
 
 function ScouterNode({ data, selected }) {
-  const color = CATEGORY_COLORS[data.category] || "#64748b";
+  const category = CATEGORY_LABEL[data.category] || data.category;
   return (
-    <div className={`snode ${selected ? "selected" : ""}`} style={{ "--accent": color }}>
+    <div className={`snode ${selected ? "selected" : ""}`}>
       <Handle type="target" position={Position.Left} className="handle" />
       <div className="snode-head">
-        <span className="snode-dot" style={{ background: color }} />
+        <span className="snode-dot" />
         <span className="snode-title">{data.label}</span>
         {data.status && <span className={`pill ${data.status}`}>{data.status}</span>}
       </div>
-      <div className="snode-type">{data.type}</div>
+      <div className="snode-type">{category} · {data.type}</div>
       {data.summary && <div className="snode-summary">{data.summary}</div>}
       <Handle type="source" position={Position.Right} className="handle" />
     </div>
@@ -183,7 +177,7 @@ function Field({ label, schema, value, onChange }) {
       <label className="field">
         <span className="field-label">{label}</span>
         <select className="input" value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
-          <option value="">— pilih —</option>
+          <option value="">Pilih</option>
           {base.enum.map((o) => (
             <option key={o} value={o}>
               {o}
@@ -263,7 +257,7 @@ function ConfigPanel({ node, entry, connections, onChange, onUpload, onClose }) 
                 value={node.data.config[key] ?? ""}
                 onChange={(e) => onChange({ [key]: e.target.value })}
               >
-                <option value="">— pilih —</option>
+                <option value="">Pilih</option>
                 {connections.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name || c.id}
@@ -296,9 +290,9 @@ function Palette({ catalog, onAdd }) {
 
   return (
     <div className="palette-scroll">
-      {Object.entries(groups).map(([cat, items]) => (
+      {Object.entries(groups).sort(([a], [b]) => CATEGORY_ORDER.indexOf(a) - CATEGORY_ORDER.indexOf(b)).map(([cat, items]) => (
         <div className="palette-group" key={cat}>
-          <div className="palette-cat" style={{ color: CATEGORY_COLORS[cat] || "#93a1bd" }}>
+          <div className="palette-cat">
             {CATEGORY_LABEL[cat] || cat}
           </div>
           {items.map((n) => (
@@ -452,7 +446,7 @@ function RunDrawer({ runId, onClose }) {
                 <span className={`dot ${n.status}`} />
                 <span className="rn-title">{n.node_id}</span>
                 <span className="rn-meta">{n.node_type}</span>
-                <span className="rn-rows">{n.rows ?? "—"} baris</span>
+                <span className="rn-rows">{n.rows ?? "-"} baris</span>
               </button>
             ))}
             {!run?.nodes?.length && <div className="hint">Menunggu node mulai...</div>}
@@ -474,7 +468,7 @@ function RunDrawer({ runId, onClose }) {
                 <div className="run-node-meta">
                   <span className={`pill ${selected.status}`}>{selected.status}</span>
                   <span className="hint">
-                    {selected.rows ?? "—"} baris · {(selected.schema || []).length} kolom
+                    {selected.rows ?? "-"} baris · {(selected.schema || []).length} kolom
                   </span>
                 </div>
                 {tab === "preview" &&
@@ -483,7 +477,7 @@ function RunDrawer({ runId, onClose }) {
                   ) : (
                     <div className="hint">Memuat preview...</div>
                   ))}
-                {tab === "logs" && <pre className="log">{log || "—"}</pre>}
+                {tab === "logs" && <pre className="log">{log || "-"}</pre>}
                 {tab === "artifacts" && (
                   <ul className="artifact-list">
                     {(selected.artifacts || []).map((a, i) => (
@@ -551,7 +545,7 @@ export default function Editor({ pipelineId, initialName, onBack, onExit }) {
             (spec.nodes || []).map((n, i) => ({
               id: n.id,
               type: "scouter",
-              position: { x: 140 + (i % 4) * 340, y: 160 + Math.floor(i / 4) * 220 },
+              position: { x: 70 + (i % 4) * 290, y: 140 + Math.floor(i / 4) * 190 },
               data: {
                 type: n.type,
                 label: byType[n.type]?.title || n.type,
@@ -734,7 +728,7 @@ export default function Editor({ pipelineId, initialName, onBack, onExit }) {
             <div className="panel-title">{name || "Pipeline"}</div>
             <div className="panel-sub mono">{currentId ? currentId : "belum disimpan"}</div>
           </div>
-          <button className="btn ghost tiny" onClick={onBack} title="Kembali">
+          <button className="btn ghost tiny" onClick={onBack} title="Kembali" aria-label="Kembali ke daftar pipeline">
             ←
           </button>
         </div>
@@ -743,15 +737,19 @@ export default function Editor({ pipelineId, initialName, onBack, onExit }) {
 
       <div className="canvas-wrap">
         <div className="toolbar">
-          <input
-            className="input name-input"
-            value={name}
-            placeholder="Nama pipeline"
-            onChange={(e) => {
-              setName(e.target.value);
-              setDirty(true);
-            }}
-          />
+          <label className="name-field">
+            <span>Nama</span>
+            <input
+              className="input name-input"
+              aria-label="Nama pipeline"
+              value={name}
+              placeholder="Nama pipeline"
+              onChange={(e) => {
+                setName(e.target.value);
+                setDirty(true);
+              }}
+            />
+          </label>
           <button className="btn ghost tiny" onClick={save} disabled={busy}>
             Simpan draft
           </button>
@@ -771,22 +769,26 @@ export default function Editor({ pipelineId, initialName, onBack, onExit }) {
           <ReactFlow
             nodes={nodes}
             edges={edges}
-            onNodesChange={(c) => {
-              onNodesChange(c);
-              setDirty(true);
+            onNodesChange={(changes) => {
+              onNodesChange(changes);
+              if (changes.some((change) => change.type === "remove" || change.type === "position" || change.type === "replace")) {
+                setDirty(true);
+              }
             }}
-            onEdgesChange={(c) => {
-              onEdgesChange(c);
-              setDirty(true);
+            onEdgesChange={(changes) => {
+              onEdgesChange(changes);
+              if (changes.some((change) => ["add", "remove", "replace"].includes(change.type))) {
+                setDirty(true);
+              }
             }}
             onConnect={onConnect}
             onNodeClick={(e, n) => setSelectedId(n.id)}
             onPaneClick={() => setSelectedId(null)}
             nodeTypes={nodeTypes}
             fitView
+            fitViewOptions={{ padding: 0.18, minZoom: 0.72, maxZoom: 1 }}
           >
             <FlowBridge onReady={(rf) => (rfRef.current = rf)} />
-            <Background />
             <Controls />
             <MiniMap />
           </ReactFlow>
