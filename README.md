@@ -14,7 +14,7 @@ scooter-pipeline/
 └── pyproject.toml
 ```
 
-## Jalanin
+## Run
 
 ```bash
 cd ~/scooter-pipeline
