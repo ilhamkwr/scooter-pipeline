@@ -8,6 +8,19 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+import os
+import pathlib
+import sys
+
+# The runner package (node catalog + node_runner) is consumed by the backend at
+# runtime, but is not installed into the backend environment. Make it importable
+# from the repo layout so `uvicorn app.main:app` works from `backend/`.
+_RUNNER_DIR = os.environ.get("SCOOTER_RUNNER_DIR") or str(
+    pathlib.Path(__file__).resolve().parents[2] / "runner"
+)
+if os.path.isdir(_RUNNER_DIR) and _RUNNER_DIR not in sys.path:
+    sys.path.insert(0, _RUNNER_DIR)
+
 from app.api.routes import auth, connections, files, health, internal, nodes, pipelines, runs
 from app.core.config import get_settings
 from app.core.db import init_db

@@ -3,10 +3,20 @@
 from __future__ import annotations
 
 import os
+import pathlib
 import sys
 from typing import Any
 
-_RUNNER_DIR = os.environ.get("SCOOTER_RUNNER_DIR") or "/opt/runner"
+_env_runner = os.environ.get("SCOOTER_RUNNER_DIR")
+if _env_runner:
+    _RUNNER_DIR: str = _env_runner
+else:
+    # In Docker the runner lives at /opt/runner; from a checkout it sits next
+    # to the backend. Fall back to the repo layout so a plain `uvicorn` works.
+    _candidate = "/opt/runner"
+    _RUNNER_DIR = _candidate if os.path.isfile(os.path.join(_candidate, "node_runner.py")) else str(
+        pathlib.Path(__file__).resolve().parents[3] / "runner"
+    )
 
 
 def ensure_runner_on_path() -> None:
