@@ -62,7 +62,7 @@ def _apply_meta(row: RunNode, meta: dict, log: str) -> None:
     row.duration_ms = meta.get("duration_ms")
     row.started_at = _parse(meta.get("started_at"))
     row.finished_at = _parse(meta.get("finished_at"))
-    logs = log or ""
+    logs = log or row.log_tail or ""
     row.log_tail = logs[-6000:] if logs else None
     ports = meta.get("ports") or {}
     row.rows = sum(int(p.get("rows") or 0) for p in ports.values()) or meta.get("rows")

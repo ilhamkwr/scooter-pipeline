@@ -249,7 +249,7 @@ def run_pipeline(
 ):
     pipeline = _get_pipeline(db, pipeline_id)
     version = _version(pipeline)
-    if version.status != "published":
+    if version.status != "published" and get_settings().execution_backend == "airflow":
         raise HTTPException(status_code=409, detail="pipeline must be published before running")
     run = executor.create_run(db, pipeline, version.spec, user.id, trigger="manual")
     executor.start_run(db, run)
