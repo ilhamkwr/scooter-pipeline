@@ -23,10 +23,20 @@ Diperbarui di akhir tiap phase. Acceptance check harus lulus sebelum phase ditan
 - `backend`: `.venv/bin/python -m pytest tests -q` → **8 passed**
 - `runner`: `.venv/bin/python -m pytest tests -q` → **18 passed**
 - Bug yang diperbaiki di fase ini: file id vs storage dir, `_meta.json` lewat `file://`, sink rows/schema/artifacts, join same-name key, dedupe keep-last, quality null handling, preview CLI flag.
-- Belum: mode Airflow (`SparkSubmitOperator`), docker compose up, frontend editor, GitHub push (belum ada `gh auth`/SSH key).
+- Belum: mode Airflow (`SparkSubmitOperator`), docker compose up, GitHub push (belum ada `gh auth`/SSH key).
 
 ## Phase 3 — Frontend editor
--
+- [x] Vite + React + React Flow (`@xyflow/react`): palette (23 node, per kategori), canvas, drag & click, koneksi antar-node
+- [x] Config panel schema-driven dari `/api/nodes/catalog` (string/number/enum/array/object/array-of-objects), upload file untuk `source.file`, pilih connection
+- [x] Simpan draft (POST/PUT), validasi, publish, jalankan dari toolbar
+- [x] Run drawer: status per node (rows), preview tabel, logs, download artifact, retry
+- [x] `frontend/Dockerfile` + nginx (proxy `/api` → backend) untuk compose
+- [x] Diverifikasi di browser: login → daftar pipeline → buka `orders_demo2` (4 node) → Jalankan → success ~21s → preview (JA 450/2, SUM 200/1) → logs node
+
+### Catatan verifikasi (2026-12-19)
+- Alur UI diuji dengan browser nyata: login, buka pipeline, klik Jalankan, tunggu status success, tab Preview menampilkan tabel agregasi, tab Logs menampilkan log node_runner + Spark.
+- Backend: run draft diizinkan saat `EXECUTION_BACKEND=local` (Airflow tetap butuh published); `log_tail` tidak ditimpa kosong saat sync meta.
+- Belum: mode Airflow, `docker compose up` penuh (termasuk build image frontend), push GitHub (perlu `gh auth`/SSH key).
 
 ## Phase 4 — Katalog node penuh + preview
 -
